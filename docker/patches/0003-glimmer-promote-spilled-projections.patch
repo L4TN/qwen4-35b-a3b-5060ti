@@ -1,0 +1,37 @@
+diff --git a/tools/server/glimmer/glimmer.cu b/tools/server/glimmer/glimmer.cu
+index 63b4a14..b63a5ae 100644
+--- a/tools/server/glimmer/glimmer.cu
++++ b/tools/server/glimmer/glimmer.cu
+@@ -13,6 +13,7 @@
+ #include <mutex>
+ #include <stdexcept>
+ #include <sys/stat.h>
++#include <vector>
+ 
+ using namespace g02e;
+ using namespace g03;
+@@ -397,13 +398,23 @@ struct glimmer_engine::impl {
+         int count = 0;
+         if (decode && free_b > 192 * mib) {
+             // All 52 attention gates are pinned. Distribute the remaining DMA across layers.
++            // Promotion order: the 52 gates first (upstream policy), then the spilled attn_q/attn_output
++            // projections when VRAM allows (16 GB cards). Same weights and kernels, only residency changes.
++            std::vector<int> cands;
++            for (int l = 0; l < 52; ++l) if (gws.host.count(4 * l + 1)) cands.push_back(4 * l + 1);
++            for (const auto & kv : gws.host) if (kv.first % 4 != 1) cands.push_back(kv.first);
+             count = std::min(52, int((free_b - 192 * mib) / gws.largest));
++            if (count == 52 && free_b > 512 * mib) {
++                // Keep 512 MiB headroom and n_slots spilled entries so the DMA ring (next_after) never runs dry.
++                const int limit = std::max(0, int(cands.size()) - gws.n_slots);
++                count = std::max(count, std::min(limit, int((free_b - 512 * mib) / gws.largest)));
++            }
+             if (count && cudaMalloc(&extra, count * gws.largest) != cudaSuccess) {
+                 cudaGetLastError();
+                 count = 0;
+             }
+             for (int i = 0; i < count; ++i) {
+-                const int id = 4 * (i * 52 / count) + 1;
++                const int id = count < 52 ? 4 * (i * 52 / count) + 1 : cands.at(i);
+                 const auto & h = gws.host.at(id);
+                 auto * dst = extra + i * (gws.largest / sizeof(u32));
+                 CU(cudaMemcpyAsync(dst, h.pinned, h.bytes, cudaMemcpyHostToDevice, gws.dma));
