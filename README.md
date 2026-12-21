@@ -56,13 +56,16 @@ mkdir -p ~/llm-qwen4 && cd ~/llm-qwen4
 git clone https://github.com/L4TN/qwen4-35b-a3b-5060ti.git && cd qwen4-35b-a3b-5060ti
 
 ./scripts/setup-wsl2-ubuntu.sh             # Docker Engine + NVIDIA Container Toolkit
-docker build -t betelgeuse:sm120-q4 docker/   # ~30-60 min na primeira vez (Betelgeuse + patches 1-4 para sm_120)
+# imagem pronta (RTX 40/50, sm_120; sem pesos do modelo):
+docker pull ghcr.io/l4tn/qwen4-35b-a3b-5060ti:sm120
+docker tag ghcr.io/l4tn/qwen4-35b-a3b-5060ti:sm120 betelgeuse:sm120-q4
+# ...ou compile (~30-60 min): docker build -t betelgeuse:sm120-q4 docker/
 ./scripts/download-model.sh                # UD-IQ4_XS + draft Sagittarius-A, com SHA-256
 ./scripts/install-service.sh               # qwen4.service (--enable = sobe no boot; --conflicts muse.service)
 ./scripts/start-qwen4.sh                   # espera o /health e mostra /v1/models
 ```
 
-A imagem é a do `muse-glimmer-5060ti` (Betelgeuse `6ead97b` + patches 1–3 para `sm_120`) **mais o patch 4**. Sem o patch 4, o Qwen4 não sobe em RTX 40/50: o seletor QSA do KV no host só era aceito com `cc == 8.6`, e o erro é `BEL_QSA_HOST_MIB requires a CUDA backend with tiled QSA support`. **A imagem `betelgeuse-glimmer:sm120` do Muse não serve para o Qwen4.** Se ela já estiver compilada, o build acima reaproveita o cache e leva ~1 min.
+A imagem é a do `muse-glimmer-5060ti` (Betelgeuse `6ead97b` + patches 1–3 para `sm_120`) **mais o patch 4**. Sem o patch 4, o Qwen4 não sobe em RTX 40/50: o seletor QSA do KV no host só era aceito com `cc == 8.6`, e o erro é `BEL_QSA_HOST_MIB requires a CUDA backend with tiled QSA support`. **A imagem `betelgeuse-glimmer:sm120` do Muse não serve para o Qwen4.** Se ela já estiver compilada, o build reaproveita o cache e leva ~1 min. A imagem do GHCR já vem com o patch 4.
 
 ### Trocar de modelo
 
@@ -108,7 +111,7 @@ A partir de `scripts\windows` do clone:
 | `Q4_SAMPLING` | `--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0` | |
 | `Q4_LOAD_MODE` | `none` | `none` lê os experts da CPU para a RAM; `mmap` pagina do disco (lento demais em SSD SATA: ~1,4 tok/s) |
 | `Q4_MEM_LIMIT` | `11g` | teto de RAM do container: se estourar, cai só o servidor, não o WSL inteiro |
-| `Q4_IMAGE` | `betelgeuse:sm120-q4` | imagem com o patch 4 (veja acima) |
+| `Q4_IMAGE` | `betelgeuse:sm120-q4` | imagem com o patch 4 (veja acima), ou direto `ghcr.io/l4tn/qwen4-35b-a3b-5060ti:sm120` |
 
 ## Validação
 
