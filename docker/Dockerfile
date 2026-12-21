@@ -38,7 +38,7 @@ ARG GLIMMER_PROMOTE=1
 COPY patches /patches
 RUN if [ "$GLIMMER_PROMOTE" = "1" ]; then git apply --verbose /patches/0003-glimmer-promote-spilled-projections.patch; fi
 
-# Compatibility source changes: two "exactly SM 8.6" gates become ">= SM 8.6". Kernels (mma.sync s8, cp.async,
+# Compatibility source changes: three "exactly SM 8.6" gates become ">= SM 8.6". Kernels (mma.sync s8, cp.async,
 # ldmatrix: all valid on sm_120), memory budgets and profiles are untouched. Each step fails the build if
 # upstream changes the line, so a silent no-op patch is impossible.
 # 1) glimmer.cu startup guard: "Glimmer requires an idle 12 GiB SM86 device".
@@ -51,6 +51,13 @@ RUN grep -q 'prop.major != 8 || prop.minor != 6' tools/server/glimmer/glimmer.cu
 RUN grep -q 'return ggml_cuda_info().devices\[dev_ctx->device\].cc == GGML_CUDA_CC_AMPERE_GA10X &&' ggml/src/ggml-cuda/ggml-cuda.cu \
  && sed -i 's/return ggml_cuda_info().devices\[dev_ctx->device\].cc == GGML_CUDA_CC_AMPERE_GA10X &&/return ggml_cuda_info().devices[dev_ctx->device].cc >= GGML_CUDA_CC_AMPERE_GA10X \&\&/' ggml/src/ggml-cuda/ggml-cuda.cu \
  && grep -n 'cc >= GGML_CUDA_CC_AMPERE_GA10X &&' ggml/src/ggml-cuda/ggml-cuda.cu
+# 4) Qwen4 host-backed KV (BasinKV, --kv-host-mib): the tiled QSA selector op (lightning indexer, I32 output)
+#    was only reported as supported when cc == 860, so Qwen4 contexts > 32K aborted with
+#    "BEL_QSA_HOST_MIB requires a CUDA backend with tiled QSA support". Its kernels use the generic mma.cuh
+#    helpers and cuBLAS (valid on sm_120).
+RUN grep -q 'return info.cc == GGML_CUDA_CC_AMPERE_GA10X &&' ggml/src/ggml-cuda/lightning-indexer.cu \
+ && sed -i 's/return info.cc == GGML_CUDA_CC_AMPERE_GA10X &&/return info.cc >= GGML_CUDA_CC_AMPERE_GA10X \&\&/' ggml/src/ggml-cuda/lightning-indexer.cu \
+ && grep -n 'return info.cc >= GGML_CUDA_CC_AMPERE_GA10X &&' ggml/src/ggml-cuda/lightning-indexer.cu
 
 # ggml-cuda rewrites 120 -> 120a (Blackwell FP4 tensor cores) on its own.
 # No GPU driver exists at build time: libcuda.so.1 is injected at run time by the NVIDIA Container

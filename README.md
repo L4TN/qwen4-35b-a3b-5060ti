@@ -8,7 +8,12 @@ O motor é o [Betelgeuse](https://github.com/Betelgeuse-AI/Betelgeuse), um fork 
 - **DFlash2** (draft [Sagittarius-A](https://huggingface.co/Betelgeuse-AI/sagittarius-a), 212 MB): decodificação especulativa com verificação em lote. É onde os tok/s passam do limite da decodificação comum.
 - **KV NVFP4 na RAM** (BasinKV, `--kv-host-mib`): o histórico longo fica na RAM e só a parte quente fica na GPU. É isso que permite 256K–512K de contexto em 16 GB.
 
-> Status: setup montado, modelo baixado e verificado. **Medições em andamento**: os números e o perfil final vão para [`RESULTS.md`](RESULTS.md).
+> Status (2026-12-21): perfil ajustado na máquina de teste (RTX 5060 Ti 16 GB, PCIe 3.0 x8, 16 GB de RAM). Com 256K de contexto: **51 tok/s em código e 31 em prosa** (decode determinístico, DFlash2). Eram 29,5 e 21,2 no perfil inicial. Tabela completa e plano para 32 GB de RAM em [`RESULTS.md`](RESULTS.md).
+>
+> **O que mais pesou nesta máquina:**
+> - `--moe-cache-cpu-share 0.75`: a CPU calcula os experts que faltam no cache em vez de mandá-los pelo PCIe 3.0 x8.
+> - VRAM em ~15,2 GB.
+> - **RAM como limite:** todos os experts fora da GPU precisam caber na RAM.
 
 ## Por que essa combinação (estado da arte em dez/2026)
 
@@ -51,16 +56,13 @@ mkdir -p ~/llm-qwen4 && cd ~/llm-qwen4
 git clone https://github.com/L4TN/qwen4-35b-a3b-5060ti.git && cd qwen4-35b-a3b-5060ti
 
 ./scripts/setup-wsl2-ubuntu.sh             # Docker Engine + NVIDIA Container Toolkit
-# imagem pronta (RTX 50 / sm_120, sem pesos do modelo):
-docker pull ghcr.io/l4tn/qwen4-35b-a3b-5060ti:sm120
-docker tag ghcr.io/l4tn/qwen4-35b-a3b-5060ti:sm120 betelgeuse-glimmer:sm120
-# ...ou compile (~30-60 min): docker build -t betelgeuse-glimmer:sm120 docker/
+docker build -t betelgeuse:sm120-q4 docker/   # ~30-60 min na primeira vez (Betelgeuse + patches 1-4 para sm_120)
 ./scripts/download-model.sh                # UD-IQ4_XS + draft Sagittarius-A, com SHA-256
 ./scripts/install-service.sh               # qwen4.service (--enable = sobe no boot; --conflicts muse.service)
 ./scripts/start-qwen4.sh                   # espera o /health e mostra /v1/models
 ```
 
-A imagem é **a mesma** do `muse-glimmer-5060ti` (Betelgeuse `6ead97b` + patches para `sm_120`). Se você já tem `betelgeuse-glimmer:sm120`, pule o pull.
+A imagem é a do `muse-glimmer-5060ti` (Betelgeuse `6ead97b` + patches 1–3 para `sm_120`) **mais o patch 4**. Sem o patch 4, o Qwen4 não sobe em RTX 40/50: o seletor QSA do KV no host só era aceito com `cc == 8.6`, e o erro é `BEL_QSA_HOST_MIB requires a CUDA backend with tiled QSA support`. **A imagem `betelgeuse-glimmer:sm120` do Muse não serve para o Qwen4.** Se ela já estiver compilada, o build acima reaproveita o cache e leva ~1 min.
 
 ### Trocar de modelo
 
@@ -87,7 +89,7 @@ A partir de `scripts\windows` do clone:
 | Model ID | `Qwen4-35B-A3B` |
 | API key | qualquer (o servidor só escuta em loopback) |
 | Amostragem | `temperature 1.0`, `top_p 0.95`, `top_k 20`, `min_p 0` |
-| Raciocínio | `reasoning_effort`: `xhigh` / `high` (padrão) / `low` / `off` |
+| Raciocínio | `reasoning_effort`: `xhigh` (padrão do servidor) / `high` / `low` / `off` |
 
 ## Configuração do servidor
 
@@ -97,12 +99,16 @@ A partir de `scripts\windows` do clone:
 |---|---|---|
 | `Q4_CTX` | `262144` | > 32768 usa o caminho LONG (KV NVFP4 na RAM) |
 | `Q4_NCMOE` | `18` | camadas de experts que ficam na RAM |
-| `Q4_MOE_CACHE` | `1024` | MiB de cache de experts na GPU |
-| `Q4_KV_HOST` | auto | MiB de RAM para o histórico de KV (576 B por posição + metadados) |
+| `Q4_MOE_CACHE` | `1792` | MiB de cache de experts na GPU (deixa a VRAM em ~15,2 GB) |
+| `Q4_CPU_SHARE` | `0.75` | fração dos experts que faltam no cache calculada pela CPU (em PCIe 3.0, alto ganha; em PCIe 4.0 com cache grande, teste `0`) |
+| `Q4_KV_HOST` | auto | MiB de RAM para o histórico de KV (576 B por posição × 10 camadas de KV + metadados) |
 | `Q4_DRAFT` | `dflash2` | `none` desliga a especulação |
-| `Q4_REASONING_EFFORT` | `high` | padrão do servidor; o cliente pode mandar outro por requisição |
+| `Q4_DRAFT_NMAX` | `7` | tamanho máximo da proposta do draft |
+| `Q4_REASONING_EFFORT` | `xhigh` | padrão do servidor; o cliente pode mandar outro por requisição |
 | `Q4_SAMPLING` | `--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0` | |
-| `Q4_IMAGE` | `betelgeuse-glimmer:sm120` | ou `ghcr.io/l4tn/qwen4-35b-a3b-5060ti:sm120` |
+| `Q4_LOAD_MODE` | `none` | `none` lê os experts da CPU para a RAM; `mmap` pagina do disco (lento demais em SSD SATA: ~1,4 tok/s) |
+| `Q4_MEM_LIMIT` | `11g` | teto de RAM do container: se estourar, cai só o servidor, não o WSL inteiro |
+| `Q4_IMAGE` | `betelgeuse:sm120-q4` | imagem com o patch 4 (veja acima) |
 
 ## Validação
 
