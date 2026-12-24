@@ -2,9 +2,56 @@
 
 Máquina de teste: RTX 5060 Ti 16 GB (`sm_120`, driver Windows 621.24), Ryzen 5 5500 (**PCIe 3.0 x8** até a GPU), 16 GB DDR4 (kit 3200 rodando a **2400**, XMP desligado), SSD SATA, Windows 11 + WSL2 (`memory=13GB`) + Docker 29 + NVIDIA Container Toolkit 1.20.
 
-## Basalt 0.11.0: a medir nesta máquina
+## Basalt 0.11.0: medido nesta máquina
 
-O motor padrão mudou em 2026-12-24 e **ainda não há nenhum número dele aqui**. Referências de outros PCs com uma RTX 5060 Ti, no teste padrão do Basalt (janela de 66K, KV int8; textos diferentes dos deste repositório):
+**Data:** 2026-12-24. **RAM:** 16 GB (WSL2 com 13 GB). **Pack:** STQ 3.0 bpw (`Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt`). **Contexto:** 262144. **Config:** `Q4_ENGINE=basalt`, `Q4_PACK=auto`, `Q4_KV=int8`, reserva de VRAM 700 MiB, checkpoint pool 1024 MiB, `ple-io direct`.
+
+**O que se perde:** com 16 GB de RAM o pack é o de 3 bits. Na [medição do Basalt](https://github.com/jesdga95/basalt/blob/main/docs/precision/qwen4-35b-a3b.md), ele escolhe o mesmo próximo token que o modelo original em 92,0% dos casos, contra 93,9% do `UD-IQ4_XS` que este repositório usava antes.
+
+### `bench_qwen4.py speed` (512 tokens, temperatura 0, effort off)
+
+| Motor | código tok/s | prosa tok/s | VRAM pico |
+|---|---|---|---|
+| Betelgeuse, melhor perfil (2026-12-21, `UD-IQ4_XS`) | 51.3 | 31.1 | 15 165 MiB |
+| **Basalt, STQ 3.0 bpw** | **268.7** | **146.5** | 15 238 MiB |
+| Basalt, NVFP4 (precisa de 32 GB de RAM) | não medido | não medido | |
+
+### `tune.py` (amostragem real: temperatura 1.0, top_p 0.95, top_k 20; mediana de 3)
+
+| Candidato | código | raciocínio | prosa | média | VRAM MiB | |
+|---|---|---|---|---|---|---|
+| **atual** (a config acima) | 206.9 | 268.0 | 143.4 | 199.6 | 15 148 | mantida |
+| `trocas-8` (`Q4_ADAPT_EVERY=8`) | 275.5 | 280.9 | 127.2 | 214.3 | 15 484 | perde em prosa |
+| `spec-32` (`Q4_SPEC=32`) | 257.9 | 282.7 | 130.2 | 211.7 | 15 316 | perde em prosa |
+| `stq3` (mesma config da atual) | 242.7 | 272.0 | 143.0 | 211.3 | 15 381 | mostra a variação |
+| `kv-nvfp4` | 267.6 | 301.2 | 142.1 | 225.4 | 15 643 | perde qualidade, fora da escolha |
+| Betelgeuse (motor antigo) | 33.8 | 42.5 | 30.9 | 35.4 | 15 638 | para comparar |
+
+Nenhum candidato ganhou 5% sem perder 5% em algum texto, então nada mudou. O `atual` roda primeiro, ainda sem o perfil de experts aprendido, e `stq3`, que é a mesma configuração, mediu 6% a mais na média: diferenças desse tamanho são ruído.
+
+### Com o contexto cheio (`filled.py`)
+
+| tokens no contexto | leitura tok/s | leitura | código escondido | código tok/s | prosa tok/s | VRAM MiB |
+|---|---|---|---|---|---|---|
+| 33 542 | 3 750 | 8,9 s | achou | 175.2 | 131.7 | 15 175 |
+| 68 137 | 1 729 | 39,4 s | achou | 196.6 | 129.4 | 15 240 |
+| 137 344 | 2 218 | 61,9 s | achou | 183.6 | 121.5 | 15 211 |
+| 217 907 | 2 035 | 107,1 s | achou | 162.3 | 109.7 | 15 328 |
+
+### Validação
+
+| Teste | Resultado |
+|---|---|
+| `tools` | chamada `write_file` com JSON válido |
+| `code` | terminou sozinho: 3 032 tokens de raciocínio e 4 756 de resposta a 243 tok/s |
+| `long --long-tokens 220000` | 3/3 códigos; 203 948 tokens lidos a 1 822 tok/s (113 s até o primeiro token) |
+| `long`, segunda pergunta | 2,0 s até o primeiro token, com o texto em cache |
+
+O modelo carrega em cerca de 1 min 20 s. O log avisa que o pack está num "disco rotacional": é o disco virtual do WSL2 se apresentando assim, o SSD daqui é SATA.
+
+### Outros PCs, para referência
+
+Teste padrão do Basalt (janela de 66K, KV int8; textos diferentes dos deste repositório):
 
 | PC | Pack e versão | Conversa | Estruturada | Prosa | Leitura de 64K |
 |---|---|---|---|---|---|
@@ -13,13 +60,7 @@ O motor padrão mudou em 2026-12-24 e **ainda não há nenhum número dele aqui*
 | Ryzen 5 3600X, 92 GB, PCIe 3.0 x8, Linux | NVFP4, 0.10.0 | 200,2 | 459,1 | 172,5 | 8.265 |
 | Xeon 6138, 92 GB, PCIe 3.0 x8, **SSD SATA**, Linux, com outros serviços ligados | NVFP4, 0.10.0 | 206,0 | 443,6 | 153,6 | 5.982 |
 
-Fonte: [testes da comunidade do Basalt](https://github.com/jesdga95/basalt/tree/main/docs/community/runs/qwen4-35b-a3b). Não achei medição do Basalt 0.10 ou 0.11 com mais de 100K tokens preenchidos numa placa de 16 GB: é o que `bench/filled.py` mede.
-
-| `bench_qwen4.py speed` | código tok/s | prosa tok/s | VRAM pico |
-|---|---|---|---|
-| Betelgeuse, melhor perfil com 16 GB | 51.3 | 31.1 | 15 165 MiB |
-| Basalt, STQ 3.0 bpw | a medir | a medir | |
-| Basalt, NVFP4 (32 GB de RAM) | a medir | a medir | |
+Fonte: [testes da comunidade do Basalt](https://github.com/jesdga95/basalt/tree/main/docs/community/runs/qwen4-35b-a3b).
 
 # Betelgeuse (primeira versão)
 

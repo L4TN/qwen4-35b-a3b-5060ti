@@ -4,15 +4,14 @@ Este guia roda o **Qwen4-35B-A3B** (MoE, 35B no total e ~3B ativos por token, co
 
 O motor padrão agora é o [Basalt](https://github.com/jesdga95/basalt) 0.11.0, feito só para RTX 50. A primeira versão, com [Betelgeuse](https://github.com/Betelgeuse-AI/Betelgeuse), continua disponível com `Q4_ENGINE=betelgeuse`.
 
-> **Status (2026-12-24): a troca de motor ainda não foi medida nesta máquina.** O que existe:
+> **Medido nesta máquina em 2026-12-24** (16 GB de RAM, pack STQ 3.0 bpw, contexto de 256K, amostragem real):
 >
-> | | Código ou saída estruturada | Conversa | Prosa | Onde foi medido |
-> |---|---|---|---|---|
-> | Betelgeuse, 16 GB de RAM | 51 | | 31 | **esta máquina** ([RESULTS.md](RESULTS.md)) |
-> | Basalt 0.7.2, 16 GB de RAM | 326 | 135 | 111 | [outro PC](https://github.com/jesdga95/basalt/tree/main/docs/community/runs/qwen4-35b-a3b): 5060 Ti, PCIe 3.0 x8, Ryzen 5 2600, Windows |
-> | Basalt 0.10.0, 31 GB de RAM | 456 | 220 | 175 | [outro PC](https://github.com/jesdga95/basalt/blob/main/docs/community/runs/qwen4-35b-a3b/7333b725f98c.json): 5060 Ti, PCIe 3.0 x8, Ryzen 9 5900X, Linux |
+> | | Código | Raciocínio | Prosa |
+> |---|---|---|---|
+> | **Basalt 0.11.0** | **207 tok/s** | **268 tok/s** | **143 tok/s** |
+> | Betelgeuse, o motor anterior | 34 | 43 | 31 |
 >
-> Em tok/s. Os textos de teste do Basalt não são os deste repositório, então use os números só como ordem de grandeza. Para medir aqui: [Validação](#validação).
+> Com 218 mil tokens já no contexto: 162 tok/s em código e 110 em prosa. O ganho tem um preço: o pack de 3 bits acerta o mesmo próximo token que o original em 92,0% dos casos, contra 93,9% do usado antes. Tabelas completas em [RESULTS.md](RESULTS.md).
 
 ## Por que essa combinação
 
@@ -23,7 +22,7 @@ O motor padrão agora é o [Basalt](https://github.com/jesdga95/basalt) 0.11.0, 
 | **Pack STQ 3.0 bpw** com 16 GB de RAM | Os experts cabem quase todos na VRAM. Perde qualidade: 92,0% na mesma medição |
 | KV `int8` | Quase não perde nada contra `fp16`. O `nvfp4` libera ~1,2 GB em 256K, mas o autor dos packs STQ não recomenda |
 | DFlash 2, que já vem no pack | Decodificação especulativa sem perda de qualidade |
-| Tabela n-gram lida do SSD (`ple-io direct`) | Economiza 10,7 GB de RAM. Em SSD SATA a leitura de prompt deve ser mais lenta: o único teste com SATA leu a 5.982 tok/s, contra 8.265 e 8.794 em PCs parecidos |
+| Tabela n-gram lida do SSD (`ple-io direct`) | Economiza 10,7 GB de RAM. Em SSD SATA a leitura de prompt é mais lenta: aqui ficou entre 1.700 e 3.800 tok/s (`filled.py`) |
 | `xhigh` por padrão | É o que mais melhora a resposta neste modelo, e gasta bem mais tokens |
 
 ## Requisitos
