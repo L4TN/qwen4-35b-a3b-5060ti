@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validation for Qwen4-35B-A3B on bel-server (stdlib only).
+"""Validation for Qwen4-35B-A3B on Basalt or bel-server (stdlib only).
 
 Tests: speed | tools | code | long | all
 Thinking-mode sampling from the model card: temperature 1.0 / top_p 0.95 / top_k 20 / min_p 0.
@@ -112,7 +112,7 @@ class Monitor:
 
     def _pid(self):
         try:
-            return subprocess.check_output(["pgrep", "-x", "bel-server"], text=True).split()[0]
+            return subprocess.check_output(["pgrep", "-x", "bel-server|basalt"], text=True).split()[0]
         except Exception:
             return None
 

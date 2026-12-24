@@ -2,6 +2,27 @@
 
 Máquina de teste: RTX 5060 Ti 16 GB (`sm_120`, driver Windows 621.24), Ryzen 5 5500 (**PCIe 3.0 x8** até a GPU), 16 GB DDR4 (kit 3200 rodando a **2400**, XMP desligado), SSD SATA, Windows 11 + WSL2 (`memory=13GB`) + Docker 29 + NVIDIA Container Toolkit 1.20.
 
+## Basalt 0.11.0: a medir nesta máquina
+
+O motor padrão mudou em 2026-12-24 e **ainda não há nenhum número dele aqui**. Referências de outros PCs com uma RTX 5060 Ti, no teste padrão do Basalt (janela de 66K, KV int8; textos diferentes dos deste repositório):
+
+| PC | Pack e versão | Conversa | Estruturada | Prosa | Leitura de 64K |
+|---|---|---|---|---|---|
+| Ryzen 5 2600, **16 GB**, PCIe 3.0 x8, Windows | NVFP4, 0.7.2 | 134,8 | 326,1 | 110,7 | 5.005 |
+| Ryzen 9 5900X, 31 GB, PCIe 3.0 x8, Linux | NVFP4, 0.10.0 | 219,7 | 455,7 | 174,5 | 8.794 |
+| Ryzen 5 3600X, 92 GB, PCIe 3.0 x8, Linux | NVFP4, 0.10.0 | 200,2 | 459,1 | 172,5 | 8.265 |
+| Xeon 6138, 92 GB, PCIe 3.0 x8, **SSD SATA**, Linux, com outros serviços ligados | NVFP4, 0.10.0 | 206,0 | 443,6 | 153,6 | 5.982 |
+
+Fonte: [testes da comunidade do Basalt](https://github.com/jesdga95/basalt/tree/main/docs/community/runs/qwen4-35b-a3b). Não achei medição do Basalt 0.10 ou 0.11 com mais de 100K tokens preenchidos numa placa de 16 GB: é o que `bench/filled.py` mede.
+
+| `bench_qwen4.py speed` | código tok/s | prosa tok/s | VRAM pico |
+|---|---|---|---|
+| Betelgeuse, melhor perfil com 16 GB | 51.3 | 31.1 | 15 165 MiB |
+| Basalt, STQ 3.0 bpw | a medir | a medir | |
+| Basalt, NVFP4 (32 GB de RAM) | a medir | a medir | |
+
+# Betelgeuse (primeira versão)
+
 Modelo: Qwen4-35B-A3B UD-IQ4_XS (rev. `3260a77`), draft Sagittarius-A DFlash2 MXFP4 (rev. `94f939c`), Betelgeuse `6ead97b` + patches 1–4 (imagem `betelgeuse:sm120-q4`).
 
 Contexto 262144 (caminho LONG, KV NVFP4 no host), `reasoning-effort xhigh`.
@@ -29,7 +50,7 @@ O que se aprende disso:
 2. Por byte de VRAM, um **cache maior rende mais que camadas fixas na GPU**. Na comparação 16/512 contra 18/1024, as camadas fixas a mais não compensaram o cache menor.
 3. **Com 16 GB, o teto é a RAM, não a VRAM.** Todos os experts que não estão na GPU precisam caber na RAM do WSL. Com `--load-mode mmap`, eles vêm do SSD e o decode despenca.
 
-## Plano para quando chegar a RAM nova (32 GB no total)
+## Plano com 32 GB de RAM, se continuar no Betelgeuse
 
 As configs mais rápidas publicadas para esta mesma GPU usam **todos os experts na RAM e um cache grande na GPU**, e todas em máquinas com cerca de 30 GB de RAM:
 

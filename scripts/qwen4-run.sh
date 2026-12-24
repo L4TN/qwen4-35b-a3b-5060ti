@@ -1,12 +1,23 @@
 #!/usr/bin/env bash
-# Runs bel-server (Betelgeuse) for Qwen4-35B-A3B in the foreground inside Docker
-# (used by qwen4.service; can also be run by hand). Settings come from
-# $Q4_HOME/qwen4.env (optional). Defaults = profile validated on RTX 5060 Ti 16 GB
-# + 16 GB RAM (WSL2 memory=13GB), see RESULTS.md.
+# Runs the Qwen4-35B-A3B server in the foreground inside Docker (used by qwen4.service; can also be run by hand).
+# Settings come from $Q4_HOME/qwen4.env (optional).
+#   Q4_ENGINE=basalt (default)  -> scripts/basalt-run.sh
+#   Q4_ENGINE=betelgeuse        -> the first version of this repo, below: 51 tok/s code / 31 prose with 16 GB of RAM
 set -euo pipefail
 Q4_HOME="${Q4_HOME:-$HOME/llm-qwen4}"
+set -a                                               # basalt-run.sh reads these from the environment
+# shellcheck source=/dev/null
 [ -f "$Q4_HOME/qwen4.env" ] && . "$Q4_HOME/qwen4.env"
+# shellcheck source=/dev/null
+[ -n "${Q4_OVERRIDE:-}" ] && . "$Q4_OVERRIDE"        # bench/tune.py: settings of the candidate under test
+set +a
 
+if [ "${Q4_ENGINE:-basalt}" = basalt ]; then
+  export Q4_HOME
+  exec "$(cd "$(dirname "$0")" && pwd)/basalt-run.sh"
+fi
+
+# ---- Betelgeuse: defaults = profile validated on RTX 5060 Ti 16 GB + 16 GB RAM (WSL2 memory=13GB), see RESULTS.md.
 Q4_IMAGE="${Q4_IMAGE:-betelgeuse:sm120-q4}"          # Betelgeuse + patches 1-4 (docker/Dockerfile)
 Q4_MODELS="${Q4_MODELS:-$Q4_HOME/models}"
 Q4_QUANT="${Q4_QUANT:-UD-IQ4_XS}"
