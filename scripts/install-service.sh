@@ -21,7 +21,7 @@ mkdir -p "$Q4_HOME"
 
 sudo tee /etc/systemd/system/qwen4.service >/dev/null <<EOF
 [Unit]
-Description=Qwen4-35B-A3B (Betelgeuse, DFlash2 + BasinKV) on 127.0.0.1
+Description=Qwen4-35B-A3B (OpenAI API on 127.0.0.1:18080)
 After=docker.service network-online.target
 Requires=docker.service
 ${CONFLICTS:+Conflicts=$CONFLICTS}

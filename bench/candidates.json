@@ -1,0 +1,95 @@
+{
+ "home_var": "Q4_HOME",
+ "home": "~/llm-qwen4",
+ "env_file": "qwen4.env",
+ "override_var": "Q4_OVERRIDE",
+ "run": "scripts/qwen4-run.sh",
+ "container": "qwen4",
+ "service": "qwen4.service",
+ "sampling": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "top_k": 20,
+  "min_p": 0
+ },
+ "prompts": {
+  "code": [
+   "low",
+   1200,
+   "Write a complete Python 3 module lru.py implementing a thread-safe LRU cache class with get/put/delete, type hints and docstrings, followed by a unittest test class covering eviction order, updates and deletes. Output only the code in one block."
+  ],
+  "reason": [
+   "xhigh",
+   1200,
+   "A train leaves city A at 08:10 at 72 km/h; another leaves city B, 340 km away, at 08:55 at 88 km/h towards A. At what time and at what distance from A do they meet? Then generalise the formula."
+  ],
+  "prose": [
+   "low",
+   700,
+   "Explique em portugues, em cerca de 350 palavras, como funciona a decodificacao especulativa em modelos de linguagem, para um publico leigo."
+  ]
+ },
+ "candidates": [
+  {
+   "name": "atual",
+   "env": {},
+   "note": "configuração em uso"
+  },
+  {
+   "name": "trocas-8",
+   "env": {
+    "Q4_ADAPT_EVERY": "8"
+   },
+   "note": "troca experts a cada 8 rodadas: menos tráfego no PCIe"
+  },
+  {
+   "name": "spec-32",
+   "env": {
+    "Q4_SPEC": "32"
+   },
+   "note": "confere até 32 tokens em texto muito repetitivo"
+  },
+  {
+   "name": "nvfp4",
+   "env": {
+    "Q4_ENGINE": "basalt",
+    "Q4_PACK": "nvfp4"
+   },
+   "needs": [
+    "models/basalt/Qwen4-35B-A3B-NVFP4.basalt"
+   ],
+   "note": "pack oficial de 4 bits: mais qualidade, precisa de RAM"
+  },
+  {
+   "name": "stq3",
+   "env": {
+    "Q4_ENGINE": "basalt",
+    "Q4_PACK": "stq3"
+   },
+   "needs": [
+    "models/basalt/Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt"
+   ],
+   "tradeoff": true,
+   "note": "pack de 3 bits: menos qualidade, quase tudo na VRAM"
+  },
+  {
+   "name": "kv-nvfp4",
+   "env": {
+    "Q4_KV": "nvfp4"
+   },
+   "tradeoff": true,
+   "note": "KV de 4 bits: ajuda em contexto longo, perde qualidade"
+  },
+  {
+   "name": "betelgeuse",
+   "env": {
+    "Q4_ENGINE": "betelgeuse"
+   },
+   "needs": [
+    "models/qwen4/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf"
+   ],
+   "tradeoff": true,
+   "note": "motor da primeira versão, para comparar"
+  }
+ ]
+}

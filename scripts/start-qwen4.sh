@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Start qwen4.service and wait until the OpenAI-compatible API answers.
-# Loading ~30 GB of GGUF from a SATA SSD takes a few minutes on first start (page cache cold).
+# Reading ~27-34 GB from a SATA SSD takes a few minutes on the first start (page cache cold).
 set -euo pipefail
 Q4_HOME="${Q4_HOME:-$HOME/llm-qwen4}"
 PORT="${Q4_PORT:-18080}"

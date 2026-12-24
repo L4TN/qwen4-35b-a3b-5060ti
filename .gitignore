@@ -1,3 +1,5 @@
 __pycache__/
 *.pyc
 bench/results.jsonl
+bench/tune.jsonl
+bench/filled.jsonl
