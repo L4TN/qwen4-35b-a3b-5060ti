@@ -5,6 +5,7 @@
 set -euo pipefail
 Q4_HOME="${Q4_HOME:-$HOME/llm-qwen4}"
 Q4_MODELS="${Q4_MODELS:-$Q4_HOME/models}"
+export Q4_HOST="${Q4_HOST:-127.0.0.1}"               # 127.0.0.1 = this PC only; 0.0.0.0 = also the local network
 export Q4_PORT="${Q4_PORT:-18080}"
 export Q4_ALIAS="${Q4_ALIAS:-Qwen4-35B-A3B}"
 export Q4_CTX="${Q4_CTX:-262144}"
@@ -63,7 +64,7 @@ if e["Q4_ADAPT_EVERY"]:
     model["adapt-every"] = int(e["Q4_ADAPT_EVERY"])
 config = {"version": 2, "models": [model],
           # 503 while loading: start-qwen4.sh and switch-model.sh take a 200 as ready
-          "server": {"host": "127.0.0.1", "port": int(e["Q4_PORT"]), "health-loading": "503"}}
+          "server": {"host": e["Q4_HOST"], "port": int(e["Q4_PORT"]), "health-loading": "503"}}
 with open(sys.argv[1], "w") as f:
     json.dump(config, f, indent=2)
 PY

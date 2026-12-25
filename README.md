@@ -113,9 +113,28 @@ A partir de `scripts\windows` do clone:
 |---|---|
 | Base URL | `http://127.0.0.1:18080/v1` |
 | Model ID | `Qwen4-35B-A3B` |
-| API key | qualquer (o servidor só escuta em loopback) |
+| API key | qualquer (o servidor não confere) |
 | Amostragem | `temperature 1.0`, `top_p 0.95`, `top_k 20`, `min_p 0` |
 | Raciocínio | `reasoning_effort`: `xhigh` (padrão do servidor) / `high` / `low` / `off` |
+
+### Usar de outro computador da rede
+
+Por padrão a API só responde no próprio PC. Para abrir para a rede local:
+
+```bash
+echo 'Q4_HOST=0.0.0.0' >> ~/llm-qwen4/qwen4.env
+sudo systemctl restart qwen4
+```
+
+No WSL2 faltam dois passos no Windows. No `.wslconfig`, ponha `networkingMode=mirrored` na seção `[wsl2]` e rode `wsl --shutdown`. Depois libere a porta no PowerShell **como administrador**, trocando a faixa pela da sua rede:
+
+```powershell
+$lan = '<faixa da sua rede>/24'
+New-NetFirewallRule -DisplayName 'Qwen4 18080 (LAN)' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 18080 -RemoteAddress $lan
+New-NetFirewallHyperVRule -Name 'Qwen4-18080-LAN' -DisplayName 'Qwen4 18080 (LAN)' -Direction Inbound -Action Allow -Protocol TCP -LocalPorts 18080 -RemoteAddresses $lan -VMCreatorId '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}'
+```
+
+Nos outros computadores a Base URL passa a ser `http://<IP do PC>:18080/v1` (o IP aparece no `ipconfig`). No próprio PC, continue usando `127.0.0.1`. **A API não tem senha:** qualquer aparelho dessa rede pode usar. Não abra a porta no roteador nem use em rede pública.
 
 ## Configuração do servidor
 
@@ -125,6 +144,7 @@ A partir de `scripts\windows` do clone:
 |---|---|---|
 | `Q4_ENGINE` | `basalt` | `betelgeuse` volta para o motor da primeira versão |
 | `Q4_PACK` | `auto` | `nvfp4`, `stq3` ou um arquivo em `models/basalt`. `auto` usa o NVFP4 se o WSL tiver 22 GB ou mais |
+| `Q4_HOST` | `127.0.0.1` | `0.0.0.0` aceita também os outros computadores da rede local, sem senha |
 | `Q4_CTX` | `262144` | |
 | `Q4_KV` | `int8` | `nvfp4` guarda mais experts na VRAM em contexto longo, com perda de qualidade |
 | `Q4_ADAPT_EVERY` | vazio (1) | `8` troca experts com menos frequência. Deu ~8% em outro PC, numa versão antiga |

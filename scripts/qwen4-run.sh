@@ -21,6 +21,7 @@ fi
 Q4_IMAGE="${Q4_IMAGE:-betelgeuse:sm120-q4}"          # Betelgeuse + patches 1-4 (docker/Dockerfile)
 Q4_MODELS="${Q4_MODELS:-$Q4_HOME/models}"
 Q4_QUANT="${Q4_QUANT:-UD-IQ4_XS}"
+Q4_HOST="${Q4_HOST:-127.0.0.1}"                      # 127.0.0.1 = this PC only; 0.0.0.0 = also the local network
 Q4_PORT="${Q4_PORT:-18080}"
 Q4_ALIAS="${Q4_ALIAS:-Qwen4-35B-A3B}"
 Q4_CTX="${Q4_CTX:-262144}"                           # >32768 = LONG host-store path (BasinKV)
@@ -66,7 +67,7 @@ exec docker run --rm --name qwen4 --gpus all --network host --ipc host --ulimit 
   --memory "$Q4_MEM_LIMIT" --memory-swap "$Q4_MEM_LIMIT" \
   -v "$Q4_MODELS:/models:ro" "$Q4_IMAGE" \
   -m "$S1" --ple "$S2" \
-  --host 127.0.0.1 --port "$Q4_PORT" -a "$Q4_ALIAS" -np 1 -ngl 99 -fa on -t "$Q4_THREADS" \
+  --host "$Q4_HOST" --port "$Q4_PORT" -a "$Q4_ALIAS" -np 1 -ngl 99 -fa on -t "$Q4_THREADS" \
   "${ctx_args[@]}" \
   --load-mode "$Q4_LOAD_MODE" --lazy-mode on --cache-ram 0 --no-warmup --fit off \
   --n-cpu-moe "$Q4_NCMOE" -ot 'per_layer_token_embd\.weight=CPU' \
